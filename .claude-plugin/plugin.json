@@ -1,7 +1,7 @@
 {
   "name": "task-progress",
-  "version": "0.1.0",
-  "description": "Percent bar of how much of Claude's task list is done",
+  "version": "0.2.0",
+  "description": "Percent bar of the task list, plus a second bar for the step under way",
   "types": "./types/index.d.ts",
   "license": "MIT"
 }

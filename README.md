@@ -7,7 +7,14 @@ A Claude Code mod that shows a percent bar of how far Claude is through a multi-
 📊 task: ██████████ 100% · 5/5 ✓
 ```
 
-The mod gives Claude a small `progress` tool and asks it to use it for any job of three or more steps: set the bar to 0 before starting, move it after each step. If your session has Claude Code's built-in task list (TaskCreate/TaskUpdate or TodoWrite), the bar follows that too. Once a job is finished the bar shows ✓ until your next message, then clears.
+When a step has parts of its own (files, test suites, pages), a second bar shows how far that step has got:
+
+```
+📊 task: ████░░░░░░ 40% · 2/5 · Running tests
+   ↳ step: ████████░░ 75% · 3/4
+```
+
+The mod gives Claude a small `progress` tool and asks it to use it for any job of three or more steps: set the bar to 0 before starting, move it after each step, and fill the step bar during long steps. If your session has Claude Code's built-in task list (TaskCreate/TaskUpdate or TodoWrite), the bar follows that too. Once a job is finished the bar shows ✓ until your next message, then clears.
 
 ## Install
 

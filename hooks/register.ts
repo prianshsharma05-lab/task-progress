@@ -18,6 +18,21 @@ export function bar(done: number, total: number, step?: string): string | undefi
   return `📊 task: ${cells} ${pct}% · ${d}/${total}${tail}`
 }
 
+/** Second bar: how far the step now under way has got. */
+export function stepBar(done: number, total: number): string | undefined {
+  if (!(total > 0)) return undefined
+  const d = Math.max(0, Math.min(done, total))
+  const pct = Math.round((d / total) * 100)
+  const filled = Math.round((d / total) * CELLS)
+  return `   ↳ step: ${'█'.repeat(filled)}${'░'.repeat(CELLS - filled)} ${pct}% · ${d}/${total}`
+}
+
+export function manualLabel(m: NonNullable<Manual>): string | undefined {
+  const main = bar(m.done, m.total, m.step)
+  const sub = m.done < m.total ? stepBar(m.stepDone ?? 0, m.stepTotal ?? 0) : undefined
+  return main && sub ? `${main}\n${sub}` : main
+}
+
 export function label(list: Tasks): string | undefined {
   const all = Object.values(list)
   return bar(all.filter(s => s === 'completed').length, all.length)
@@ -25,7 +40,7 @@ export function label(list: Tasks): string | undefined {
 
 async function show($: EngineInterface) {
   const [m, t] = await Promise.all([read($, manual), read($, tasks)])
-  $.ui.status(m ? bar(m.done, m.total, m.step) : label(t))
+  $.ui.status(m ? manualLabel(m) : label(t))
 }
 
 async function setTasks($: EngineInterface, fn: (t: Tasks) => Tasks) {
@@ -44,13 +59,15 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'progress',
       description:
-        "Updates the user's task progress bar. For any job of 3+ steps, call it with done=0 and the step count before starting, then after each step finishes. Call with total=0 to clear it.",
+        "Updates the user's task progress bar. For any job of 3+ steps, call it with done=0 and the step count before starting, then after each step finishes. Call with total=0 to clear it. For a long step with parts of its own, also pass stepDone/stepTotal to fill the second bar (progress of the current step).",
       inputSchema: {
         type: 'object',
         properties: {
           done: { type: 'number', description: 'Steps finished so far' },
           total: { type: 'number', description: 'Total steps in the job (0 clears the bar)' },
           step: { type: 'string', description: 'Short name of the step now under way' },
+          stepDone: { type: 'number', description: 'Parts of the current step finished (second bar)' },
+          stepTotal: { type: 'number', description: 'Parts in the current step (omit or 0 hides the second bar)' },
         },
         required: ['done', 'total'],
       },
@@ -61,8 +78,11 @@ export const register: Register = on => {
   })
 
   on('tool.run', { tool: TOOL }, async ($, e) => {
-    const input = e as unknown as { done: number; total: number; step?: string }
-    const value: Manual = input.total > 0 ? { done: input.done, total: input.total, step: input.step } : null
+    const input = e as unknown as { done: number; total: number; step?: string; stepDone?: number; stepTotal?: number }
+    const value: Manual =
+      input.total > 0
+        ? { done: input.done, total: input.total, step: input.step, stepDone: input.stepDone, stepTotal: input.stepTotal }
+        : null
     await update($, manual, () => value)
     await show($)
     return { result: value ? `Bar at ${input.done}/${input.total}.` : 'Bar cleared.' }
@@ -75,7 +95,7 @@ export const register: Register = on => {
         ...sections,
         {
           id: 'task-progress:rule',
-          text: `The user has a progress bar. For any job with 3 or more steps, call ${TOOL} with done=0 and the step count before starting, then after each step, ending at done=total. Skip it for one-step answers.`,
+          text: `The user has a progress bar. For any job with 3 or more steps, call ${TOOL} with done=0 and the step count before starting, then after each step, ending at done=total. When the step under way has several parts of its own (files, tests, pages), also pass stepDone/stepTotal and update them as parts finish, so the second bar shows the current step. Skip it for one-step answers.`,
           scope: 'session' as const,
         },
       ],
